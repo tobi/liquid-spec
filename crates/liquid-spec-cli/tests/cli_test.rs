@@ -173,6 +173,19 @@ fn check_and_features_are_available_as_tool_commands() {
 }
 
 #[test]
+fn specs_get_help_describes_github_data_command() {
+    let output = Command::new(binary())
+        .args(["tools", "specs", "get", "--help"])
+        .output()
+        .expect("run specs get help");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("Download specs and the Ruby reference adapter"));
+    assert!(stdout.contains("--repo"));
+    assert!(stdout.contains("--branch"));
+}
+
+#[test]
 fn bench_uses_server_owned_batches_and_precompiled_render() {
     let output = Command::new(binary())
         .args([

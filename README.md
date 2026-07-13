@@ -120,22 +120,44 @@ small enough that results describe the engine rather than the test integration.
 
 ## Installation
 
+The standalone GitHub installation downloads the binary with Cargo, then gets
+the managed corpus and reference adapter:
+
+```bash
+cargo install --git https://github.com/tobi/liquid-spec-rs \
+  --branch main --package liquid-spec-cli --bin liquid-spec --locked
+liquid-spec tools specs get
+```
+
+`tools specs get` downloads the GitHub ZIP archive, validates both `specs/` and
+`examples/liquid_ruby_jsonrpc_v2.rb`, and installs them into the user data root.
+
+For checkout development, `make install` builds the release binary and copies
+the same managed payloads into the data root:
+
 ```bash
 make install
 ```
 
-This does two things:
+This installs `liquid-spec` into Cargo's user bin directory (`~/.cargo/bin` by
+default, or `$CARGO_HOME/bin` when `CARGO_HOME` is set) and uses
+`$XDG_DATA_HOME/liquid-spec` (defaulting to `~/.local/share/liquid-spec`).
 
-1. Builds the release binary and installs `liquid-spec` into Cargo's user bin
-   directory (`~/.cargo/bin` by default, or `$CARGO_HOME/bin` when `CARGO_HOME`
-   is set).
-2. Copies the YAML corpus to
-   `$XDG_DATA_HOME/liquid-spec/specs` (defaulting to
-   `~/.local/share/liquid-spec/specs` when `XDG_DATA_HOME` is unset).
+Without either the data directory or `LIQUID_SPEC_ROOT`, a bare `cargo install`
+produces a binary that cannot find any specs. The CLI lists the paths it checked
+and ends with `Run: liquid-spec tools specs get`.
 
-Without the data directory step, a bare `cargo install` produces a binary that
-cannot find any specs. Prefer `make install`, or set `LIQUID_SPEC_ROOT` to a
-checkout's `specs/` directory.
+
+`tools specs get` downloads the ZIP archive for
+`tobi/liquid-spec-rs` (override with `--repo` and `--branch`), validates that it
+contains both `specs/` and `examples/liquid_ruby_jsonrpc_v2.rb`, and installs
+them into the same user data root used by runtime lookup. Existing unrelated
+files in that root are preserved. The download has connection, archive-size,
+entry-count, and uncompressed-size limits.
+
+The Ruby reference adapter is source-only. `--compare` additionally needs a
+system Ruby; its `bundler/inline` setup downloads Liquid and dependencies on
+first use unless they are already cached.
 
 Lookup order for the corpus:
 
@@ -146,7 +168,8 @@ Lookup order for the corpus:
 5. `~/Library/Application Support/liquid-spec/specs` (macOS)
 6. `/usr/local/share/liquid-spec/specs` and `/usr/share/liquid-spec/specs`
 7. Checkout path via `CARGO_MANIFEST_DIR` (debug builds only)
-development, set `LIQUID_SPEC_DOCS` to preview doc edits without rebuilding.
+
+During development, set `LIQUID_SPEC_DOCS` to preview doc edits without rebuilding.
 
 Local-only builds:
 

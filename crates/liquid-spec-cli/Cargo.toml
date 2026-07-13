@@ -18,6 +18,8 @@ clap.workspace = true
 liquid-spec-core = { path = "../liquid-spec-core" }
 liquid-spec-protocol = { path = "../liquid-spec-protocol" }
 regex.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+zip.workspace = true

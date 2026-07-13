@@ -18,9 +18,11 @@ base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
 glob = "0.3"
 regex = "1.11"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 serde_yaml = "0.9"
 thiserror = "2.0"
 toml = "0.9"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 

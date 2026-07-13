@@ -5,6 +5,7 @@ mod docs;
 mod eval;
 mod report;
 mod session;
+mod specs;
 
 use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand};
@@ -128,6 +129,11 @@ enum ToolCommand {
     },
     /// List or print built-in implementation documentation (topic substrings accepted).
     Docs { topic: Option<String> },
+    /// Download the acceptance corpus and reference adapter.
+    Specs {
+        #[command(subcommand)]
+        command: SpecsCommand,
+    },
     /// List feature tags present in the built-in corpus.
     Features,
     /// Validate that every built-in namespace and spec can be loaded.
@@ -236,6 +242,19 @@ enum ToolCommand {
     },
 }
 
+#[derive(Subcommand)]
+enum SpecsCommand {
+    /// Download specs and the Ruby reference adapter from GitHub.
+    Get {
+        /// GitHub repository in owner/name form.
+        #[arg(long, default_value = "tobi/liquid-spec-rs")]
+        repo: String,
+        /// Branch containing the corpus and reference adapter.
+        #[arg(long, default_value = "main")]
+        branch: String,
+    },
+}
+
 fn main() {
     if let Err(error) = execute() {
         eprintln!("Error: {error:#}");
@@ -275,6 +294,9 @@ fn execute() -> Result<()> {
                 run_protocol(&config, adapter, command)?;
             }
             ToolCommand::Docs { topic } => docs::print(topic.as_deref())?,
+            ToolCommand::Specs { command } => match command {
+                SpecsCommand::Get { repo, branch } => specs::get(&repo, &branch)?,
+            },
             ToolCommand::Features => print_features()?,
             ToolCommand::Check => check_corpus()?,
             ToolCommand::Inspect {
@@ -1541,7 +1563,8 @@ fn builtin_spec_root() -> Result<PathBuf> {
             return Ok(root);
         }
         anyhow::bail!(
-            "LIQUID_SPEC_ROOT points at {}, which is not a specs directory",
+            "LIQUID_SPEC_ROOT points at {}, which is not a specs directory; \
+             unset LIQUID_SPEC_ROOT or point it at a valid specs directory",
             root.display()
         );
     }
@@ -1560,43 +1583,32 @@ fn builtin_spec_root() -> Result<PathBuf> {
         candidates.push(parent.join("specs"));
     }
 
-    // XDG / macOS / system data directories populated by `make install`.
-    for data_dir in installed_data_dirs() {
-        candidates.push(data_dir.join("specs"));
+    // XDG / macOS / system data directories populated by `make install` or
+    // `liquid-spec tools specs get`.
+    for data_root in config::installed_data_roots() {
+        candidates.push(data_root.join("specs"));
     }
 
-    // Source checkout during `cargo run` / `cargo test` only. Release installs
-    // must not keep pointing at the machine that compiled them.
+    // Source checkout during `cargo run` / `cargo test` only.
     #[cfg(debug_assertions)]
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../specs"));
 
-    if let Some(root) = candidates.into_iter().find(|candidate| candidate.is_dir()) {
-        return Ok(root);
-    }
-
-    anyhow::bail!(
-        "could not find the liquid-spec corpus; run `make install` (installs under \
-         $XDG_DATA_HOME/liquid-spec/specs or ~/.local/share/liquid-spec/specs), \
-         set LIQUID_SPEC_ROOT, or run from a checkout that contains specs/"
-    )
+    resolve_spec_root(candidates)
 }
 
-/// Directories that may hold the installed data package (`specs/`, …).
-fn installed_data_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-        dirs.push(PathBuf::from(xdg).join("liquid-spec"));
+fn resolve_spec_root(candidates: Vec<PathBuf>) -> Result<PathBuf> {
+    if let Some(root) = candidates.iter().find(|candidate| candidate.is_dir()) {
+        return Ok(root.clone());
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
-        // Linux / FreeBSD default when XDG_DATA_HOME is unset.
-        dirs.push(home.join(".local/share/liquid-spec"));
-        // macOS Application Support layout for GUI-style installs.
-        dirs.push(home.join("Library/Application Support/liquid-spec"));
-    }
-    dirs.push(PathBuf::from("/usr/local/share/liquid-spec"));
-    dirs.push(PathBuf::from("/usr/share/liquid-spec"));
-    dirs
+    let checked = candidates
+        .iter()
+        .map(|path| format!("  {}", path.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    anyhow::bail!(
+        "could not find the liquid-spec corpus; checked:\n{checked}\n\
+         Run: liquid-spec tools specs get"
+    )
 }
 
 /// Built-in namespaces remain the default corpus, while a project-local
@@ -1651,6 +1663,14 @@ mod tests {
             .into_iter()
             .collect(),
         }
+    }
+    #[test]
+    fn missing_corpus_error_points_to_specs_get() {
+        let missing = std::env::temp_dir().join(format!("liquid-spec-missing-{}", result_run_id()));
+        let error = resolve_spec_root(vec![missing.clone()]).expect_err("root should be missing");
+        let message = error.to_string();
+        assert!(message.contains(&missing.display().to_string()));
+        assert!(message.contains("Run: liquid-spec tools specs get"));
     }
 
     #[test]

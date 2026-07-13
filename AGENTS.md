@@ -15,6 +15,7 @@ This tree is the Rust rewrite of liquid-spec. There is no Ruby gem surface here.
 ```bash
 cargo test --workspace --locked
 cargo run -p liquid-spec-cli -- tools check
+cargo run -p liquid-spec-cli -- tools specs get
 cargo run -p liquid-spec-cli -- protocol -- target/debug/liquid-spec-test-server
 make install   # binary + ~/.local/share/liquid-spec/specs
 ```
@@ -23,7 +24,11 @@ make install   # binary + ~/.local/share/liquid-spec/specs
 
 Installed binaries find the corpus under `$XDG_DATA_HOME/liquid-spec/specs`
 (or `~/.local/share/liquid-spec/specs`). From a checkout, `specs/` next to the
-workspace root is used automatically. Override with `LIQUID_SPEC_ROOT`.
+workspace root is used automatically. If the corpus or bundled reference
+adapter is missing, the CLI lists the checked paths and prints:
+`Run: liquid-spec tools specs get`.
+That command downloads and validates both managed payloads into the same data
+root. Override the corpus with `LIQUID_SPEC_ROOT`.
 
 ## Adapter boundary
 

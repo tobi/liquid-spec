@@ -143,10 +143,10 @@ pub fn expand_command_tokens(command: Vec<String>) -> Result<Vec<String>> {
 }
 
 fn resolve_package_path(relative: &str) -> Result<PathBuf> {
-    let mut candidates = Vec::new();
-    for data_dir in installed_data_dirs() {
-        candidates.push(data_dir.join(relative));
-    }
+    let mut candidates = installed_data_roots()
+        .into_iter()
+        .map(|root| root.join(relative))
+        .collect::<Vec<_>>();
     if let Ok(cwd) = std::env::current_dir() {
         candidates.push(cwd.join(relative));
     }
@@ -158,29 +158,47 @@ fn resolve_package_path(relative: &str) -> Result<PathBuf> {
             .join(relative),
     );
     if let Some(path) = candidates
-        .into_iter()
+        .iter()
         .find(|path| path.is_file() || path.is_dir())
     {
-        return Ok(path);
+        return Ok(path.clone());
     }
+    let checked = candidates
+        .iter()
+        .map(|path| format!("  {}", path.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
     anyhow::bail!(
-        "could not resolve @liquid-spec/{relative}; run `make install` or set XDG_DATA_HOME"
+        "could not resolve @liquid-spec/{relative}; checked:\n{checked}\n\
+         Run: liquid-spec tools specs get"
     )
 }
 
-fn installed_data_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
+/// User-writable data root used by `make install` and `tools specs get`.
+pub fn user_data_root() -> Result<PathBuf> {
     if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-        dirs.push(PathBuf::from(xdg).join("liquid-spec"));
+        return Ok(PathBuf::from(xdg).join("liquid-spec"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        return Ok(PathBuf::from(home).join(".local/share/liquid-spec"));
+    }
+    anyhow::bail!("cannot determine a user data directory; set XDG_DATA_HOME or HOME")
+}
+
+/// All installed data roots checked by runtime lookup, in precedence order.
+pub fn installed_data_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+        roots.push(PathBuf::from(xdg).join("liquid-spec"));
     }
     if let Some(home) = std::env::var_os("HOME") {
         let home = PathBuf::from(home);
-        dirs.push(home.join(".local/share/liquid-spec"));
-        dirs.push(home.join("Library/Application Support/liquid-spec"));
+        roots.push(home.join(".local/share/liquid-spec"));
+        roots.push(home.join("Library/Application Support/liquid-spec"));
     }
-    dirs.push(PathBuf::from("/usr/local/share/liquid-spec"));
-    dirs.push(PathBuf::from("/usr/share/liquid-spec"));
-    dirs
+    roots.push(PathBuf::from("/usr/local/share/liquid-spec"));
+    roots.push(PathBuf::from("/usr/share/liquid-spec"));
+    roots
 }
 
 #[cfg(test)]
