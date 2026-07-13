@@ -1,5 +1,10 @@
 .PHONY: install uninstall
 
+# Cargo is usually on PATH, but non-interactive shells may omit it. Prefer the
+# resolved command and fall back to the standard Cargo-home location. Override
+# with `make CARGO=/path/to/cargo`.
+CARGO ?= $(shell command -v cargo 2>/dev/null || printf '%s/bin/cargo' '$(if $(CARGO_HOME),$(CARGO_HOME),$(HOME)/.cargo)')
+
 # Destination for the acceptance corpus and other runtime data.
 # Override with e.g. `make install DATA_HOME=/usr/local/share`.
 DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)
@@ -10,7 +15,7 @@ DATA_DIR  := $(DATA_HOME)/liquid-spec
 # the YAML corpus and the reference adapter into the XDG data directory so an
 # installed binary can find them outside the source checkout.
 install:
-	cargo install --locked --path crates/liquid-spec-cli --bin liquid-spec --force
+	"$(CARGO)" install --locked --path crates/liquid-spec-cli --bin liquid-spec --force
 	mkdir -p "$(DATA_DIR)"
 	rm -rf "$(DATA_DIR)/specs" "$(DATA_DIR)/examples"
 	cp -a specs "$(DATA_DIR)/specs"
@@ -21,6 +26,6 @@ install:
 	@echo "Override with LIQUID_SPEC_ROOT or DATA_HOME=/path make install"
 
 uninstall:
-	-cargo uninstall liquid-spec
+	-"$(CARGO)" uninstall liquid-spec
 	rm -rf "$(DATA_DIR)"
 	@echo "Removed liquid-spec binary (if present) and $(DATA_DIR)"
