@@ -83,9 +83,7 @@ impl Spec {
         variant.error_modes = vec![mode.to_owned()];
         variant.compile_options.parse_mode = Some(mode.to_owned());
         let parse_features = ["strict2_parsing", "strict_parsing", "lax_parsing"];
-        variant
-            .features
-            .retain(|feature| !parse_features.contains(&feature.as_str()));
+        variant.features.retain(|feature| !parse_features.contains(&feature.as_str()));
         variant.features.insert(format!("{mode}_parsing"));
         if label {
             variant.name = format!("{} [error_mode={mode}]", self.name);
@@ -98,10 +96,7 @@ impl Spec {
 pub enum Expected {
     Output(Vec<u8>),
     Pattern(String),
-    Error {
-        phase: String,
-        patterns: Vec<ErrorPattern>,
-    },
+    Error { phase: String, patterns: Vec<ErrorPattern> },
 }
 
 #[derive(Clone, Debug)]
@@ -158,8 +153,7 @@ pub fn discover_namespaces(root: &Path) -> Result<Vec<Namespace>> {
         if raw.name.trim().is_empty() {
             raw.name = path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "namespace".into());
+                .map_or_else(|| "namespace".into(), |name| name.to_string_lossy().into_owned());
         }
         namespaces.push(Namespace {
             id: path.file_name().unwrap().to_string_lossy().into_owned(),
@@ -195,11 +189,7 @@ pub fn load_namespace(namespace: &Namespace) -> Result<Vec<Spec>> {
             specs.push(load_directory_spec(&path, namespace)?);
         }
     }
-    specs.sort_by(|a, b| {
-        a.complexity
-            .cmp(&b.complexity)
-            .then_with(|| a.name.cmp(&b.name))
-    });
+    specs.sort_by(|a, b| a.complexity.cmp(&b.complexity).then_with(|| a.name.cmp(&b.name)));
     Ok(specs)
 }
 
@@ -264,10 +254,7 @@ fn split_spec_document(file: serde_yaml::Value) -> Result<(Metadata, Vec<serde_y
             // with a `name` field as one spec keeps both forms on the same
             // loader path.
             if mapping.contains_key(serde_yaml::Value::String("name".into())) {
-                return Ok((
-                    Metadata::default(),
-                    vec![serde_yaml::Value::Mapping(mapping)],
-                ));
+                return Ok((Metadata::default(), vec![serde_yaml::Value::Mapping(mapping)]));
             }
             let metadata = mapping
                 .remove(serde_yaml::Value::String("_metadata".into()))
@@ -315,9 +302,7 @@ fn load_shared_data(base: &Path, files: &[String]) -> Result<serde_yaml::Mapping
     let mut merged = serde_yaml::Mapping::new();
     for file in files {
         let value: serde_yaml::Value = serde_yaml::from_str(&fs::read_to_string(base.join(file))?)?;
-        let mapping = value
-            .as_mapping()
-            .context("shared data file must contain a mapping")?;
+        let mapping = value.as_mapping().context("shared data file must contain a mapping")?;
         for (key, value) in mapping {
             merged.insert(key.clone(), value.clone());
         }
@@ -334,18 +319,12 @@ fn build_spec(
 ) -> Result<Spec> {
     let map = value.as_mapping().context("spec entry must be a mapping")?;
     let get = |name: &str| map.get(serde_yaml::Value::String(name.into()));
-    let name = get("name")
-        .and_then(|v| v.as_str())
-        .context("spec requires name")?
-        .to_owned();
+    let name = get("name").and_then(|v| v.as_str()).context("spec requires name")?.to_owned();
     let template = get("template")
         .and_then(|v| v.as_str())
         .with_context(|| format!("spec {name} requires template"))?
         .to_owned();
-    let template_name = get("template_name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("main")
-        .to_owned();
+    let template_name = get("template_name").and_then(|v| v.as_str()).unwrap_or("main").to_owned();
     let mut sources = BTreeMap::from([(template_name.clone(), template)]);
     if let Some(filesystem) = get("filesystem").and_then(|v| v.as_mapping()) {
         for (key, value) in filesystem {
@@ -363,10 +342,7 @@ fn build_spec(
     let environment: BTreeMap<String, WireValue> = env
         .into_iter()
         .map(|(key, value)| {
-            let key = key
-                .as_str()
-                .context("environment keys must be strings")?
-                .to_owned();
+            let key = key.as_str().context("environment keys must be strings")?.to_owned();
             Ok((key, yaml_to_wire(value)?))
         })
         .collect::<Result<_>>()?;
@@ -383,11 +359,7 @@ fn build_spec(
     let mut features: BTreeSet<String> = namespace.features.iter().cloned().collect();
     features.extend(metadata.features.iter().cloned());
     if let Some(values) = get("features").and_then(|v| v.as_sequence()) {
-        features.extend(
-            values
-                .iter()
-                .filter_map(|v| v.as_str().map(ToOwned::to_owned)),
-        );
+        features.extend(values.iter().filter_map(|v| v.as_str().map(ToOwned::to_owned)));
     }
     if environment.values().any(contains_fixture) {
         features.insert("drops".into());
@@ -423,10 +395,7 @@ fn build_spec(
     }
     Ok(Spec {
         name,
-        bundle: TemplateBundle {
-            entry: template_name,
-            sources,
-        },
+        bundle: TemplateBundle { entry: template_name, sources },
         environment,
         expected,
         complexity,
@@ -440,10 +409,7 @@ fn build_spec(
             .or_else(|| metadata.doc.clone()),
         features,
         error_modes,
-        compile_options: CompileOptions {
-            parse_mode: error_mode,
-            line_numbers: true,
-        },
+        compile_options: CompileOptions { parse_mode: error_mode, line_numbers: true },
         render_options: RenderOptions {
             error_policy: if render_errors { "inline" } else { "raise" }.into(),
             now: Some("2024-01-01T00:01:58Z".into()),
@@ -462,10 +428,9 @@ fn primary_string(value: &serde_yaml::Value) -> Option<String> {
 
 fn mode_strings(value: &serde_yaml::Value) -> Vec<String> {
     match value {
-        serde_yaml::Value::Sequence(values) => values
-            .iter()
-            .filter_map(|value| value.as_str().map(normalize_mode))
-            .collect(),
+        serde_yaml::Value::Sequence(values) => {
+            values.iter().filter_map(|value| value.as_str().map(normalize_mode)).collect()
+        }
         _ => primary_string(value).into_iter().collect(),
     }
 }
@@ -483,10 +448,7 @@ fn parse_expected(map: &serde_yaml::Mapping) -> Result<Expected> {
     if let Some(serde_yaml::Value::Tagged(tagged)) = map.get(key("expected")) {
         if tagged.tag.to_string() == "!binary" {
             use base64::Engine;
-            let encoded = tagged
-                .value
-                .as_str()
-                .context("!binary expected value must be text")?;
+            let encoded = tagged.value.as_str().context("!binary expected value must be text")?;
             return base64::engine::general_purpose::STANDARD
                 .decode(encoded.split_whitespace().collect::<String>())
                 .map(Expected::Output)
@@ -515,10 +477,7 @@ fn parse_expected(map: &serde_yaml::Mapping) -> Result<Expected> {
                         }
                     })
                     .collect::<Result<_>>()?;
-                return Ok(Expected::Error {
-                    phase: phase.into(),
-                    patterns,
-                });
+                return Ok(Expected::Error { phase: phase.into(), patterns });
             }
         }
     }
@@ -530,10 +489,7 @@ fn yaml_to_wire(value: serde_yaml::Value) -> Result<WireValue> {
     if let serde_yaml::Value::Tagged(tagged) = &value {
         if tagged.tag.to_string() == "!binary" {
             use base64::Engine;
-            let encoded = tagged
-                .value
-                .as_str()
-                .context("!binary value must be text")?;
+            let encoded = tagged.value.as_str().context("!binary value must be text")?;
             return base64::engine::general_purpose::STANDARD
                 .decode(encoded.split_whitespace().collect::<String>())
                 .map(WireValue::Bytes)
@@ -541,11 +497,7 @@ fn yaml_to_wire(value: serde_yaml::Value) -> Result<WireValue> {
         }
         if tagged.tag.to_string() == "!liquid-spec/integer" {
             return Ok(WireValue::BigInteger(
-                tagged
-                    .value
-                    .as_str()
-                    .context("tagged integer must be text")?
-                    .into(),
+                tagged.value.as_str().context("tagged integer must be text")?.into(),
             ));
         }
     }
@@ -588,11 +540,9 @@ fn yaml_to_wire(value: serde_yaml::Value) -> Result<WireValue> {
         serde_yaml::Value::Bool(value) => Ok(WireValue::Bool(value)),
         serde_yaml::Value::Number(value) => yaml_number_to_wire(value),
         serde_yaml::Value::String(value) => Ok(WireValue::String(value)),
-        serde_yaml::Value::Sequence(values) => values
-            .into_iter()
-            .map(yaml_to_wire)
-            .collect::<Result<_>>()
-            .map(WireValue::Array),
+        serde_yaml::Value::Sequence(values) => {
+            values.into_iter().map(yaml_to_wire).collect::<Result<_>>().map(WireValue::Array)
+        }
         serde_yaml::Value::Tagged(tagged) => yaml_to_wire(tagged.value),
         serde_yaml::Value::Mapping(_) => unreachable!("mappings returned above"),
     }
@@ -644,9 +594,9 @@ fn contains_fixture(value: &WireValue) -> bool {
         WireValue::Fixture(_) => true,
         WireValue::Array(values) => values.iter().any(contains_fixture),
         WireValue::Object(values) => values.values().any(contains_fixture),
-        WireValue::Map(values) => values
-            .iter()
-            .any(|(key, value)| contains_fixture(key) || contains_fixture(value)),
+        WireValue::Map(values) => {
+            values.iter().any(|(key, value)| contains_fixture(key) || contains_fixture(value))
+        }
         WireValue::Range { start, end, .. } => contains_fixture(start) || contains_fixture(end),
         _ => false,
     }
@@ -680,9 +630,7 @@ fn yaml_to_json(value: &serde_yaml::Value) -> Result<JsonValue> {
             let mut object = serde_json::Map::new();
             for (key, value) in v {
                 object.insert(
-                    key.as_str()
-                        .context("JSON object keys must be strings")?
-                        .into(),
+                    key.as_str().context("JSON object keys must be strings")?.into(),
                     yaml_to_json(value)?,
                 );
             }
@@ -702,9 +650,7 @@ fn load_directory_spec(path: &Path, namespace: &Namespace) -> Result<Spec> {
         raw.into_iter()
             .map(|(key, value)| {
                 Ok((
-                    key.as_str()
-                        .context("environment key must be a string")?
-                        .into(),
+                    key.as_str().context("environment key must be a string")?.into(),
                     yaml_to_wire(value)?,
                 ))
             })
@@ -730,12 +676,7 @@ fn load_directory_spec(path: &Path, namespace: &Namespace) -> Result<Spec> {
             line_numbers: true,
         },
         render_options: RenderOptions {
-            error_policy: if namespace.defaults.render_errors {
-                "inline"
-            } else {
-                "raise"
-            }
-            .into(),
+            error_policy: if namespace.defaults.render_errors { "inline" } else { "raise" }.into(),
             now: Some("2024-01-01T00:01:58Z".into()),
             resource_limits: None,
         },

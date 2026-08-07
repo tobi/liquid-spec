@@ -208,10 +208,7 @@ pub struct BenchmarkResult {
 
 impl BenchmarkResult {
     pub fn total_elapsed_ns(&self) -> u128 {
-        self.batches
-            .iter()
-            .map(|batch| u128::from(batch.elapsed_ns))
-            .sum()
+        self.batches.iter().map(|batch| u128::from(batch.elapsed_ns)).sum()
     }
 
     pub fn validate(&self, expected: BenchmarkOperation) -> Result<(), String> {
@@ -227,11 +224,7 @@ impl BenchmarkResult {
                 self.operation, expected
             ));
         }
-        let measured: u64 = self
-            .batches
-            .iter()
-            .map(|batch| u64::from(batch.iterations))
-            .sum();
+        let measured: u64 = self.batches.iter().map(|batch| u64::from(batch.iterations)).sum();
         if self.batches.iter().any(|batch| batch.iterations == 0) {
             return Err("benchmark result contains an empty batch".into());
         }
@@ -272,10 +265,7 @@ mod tests {
             version: BENCHMARK_PROTOCOL_VERSION.into(),
             operation: BenchmarkOperation::Render,
             iterations: 2,
-            batches: vec![BenchmarkBatch {
-                iterations: 1,
-                elapsed_ns: 7,
-            }],
+            batches: vec![BenchmarkBatch { iterations: 1, elapsed_ns: 7 }],
             digest: WireValue::String("output".into()),
             artifact: None,
             artifact_bytes: None,

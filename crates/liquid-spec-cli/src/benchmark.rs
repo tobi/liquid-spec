@@ -160,10 +160,7 @@ impl BenchmarkSummary {
             }
         }
         for failure in &self.failures {
-            println!(
-                "[c={}] {} — FAILED: {}",
-                failure.complexity, failure.name, failure.message
-            );
+            println!("[c={}] {} — FAILED: {}", failure.complexity, failure.name, failure.message);
         }
         println!("\n{} passed, {} failed.", self.passed, self.failed);
     }

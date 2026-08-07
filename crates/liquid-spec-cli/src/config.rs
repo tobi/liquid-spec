@@ -50,17 +50,11 @@ impl Config {
     /// has no manifest. A manifest may override this command under the same
     /// adapter name.
     pub fn command_with_builtin_reference(&self, name: &str) -> Option<Vec<String>> {
-        self.adapters
-            .get(name)
-            .map(|adapter| adapter.command.clone())
-            .or_else(|| {
-                (name == "liquid-ruby").then(|| {
-                    vec![
-                        "ruby".into(),
-                        "@liquid-spec/examples/liquid_ruby_jsonrpc_v2.rb".into(),
-                    ]
-                })
+        self.adapters.get(name).map(|adapter| adapter.command.clone()).or_else(|| {
+            (name == "liquid-ruby").then(|| {
+                vec!["ruby".into(), "@liquid-spec/examples/liquid_ruby_jsonrpc_v2.rb".into()]
             })
+        })
     }
 
     pub fn reference_adapter_name(&self) -> &str {
@@ -77,11 +71,7 @@ impl Config {
             name.and_then(|name| self.adapters.get(name))
                 .map(|adapter| adapter.timeout_ms)
                 .unwrap_or_else(|| {
-                    if name == Some("liquid-ruby") {
-                        60_000
-                    } else {
-                        default_timeout()
-                    }
+                    if name == Some("liquid-ruby") { 60_000 } else { default_timeout() }
                 }),
         )
     }
@@ -143,24 +133,15 @@ pub fn expand_command_tokens(command: Vec<String>) -> Result<Vec<String>> {
 }
 
 fn resolve_package_path(relative: &str) -> Result<PathBuf> {
-    let mut candidates = installed_data_roots()
-        .into_iter()
-        .map(|root| root.join(relative))
-        .collect::<Vec<_>>();
+    let mut candidates =
+        installed_data_roots().into_iter().map(|root| root.join(relative)).collect::<Vec<_>>();
     if let Ok(cwd) = std::env::current_dir() {
         candidates.push(cwd.join(relative));
     }
     // Source checkout during development (`cargo run` / `cargo test`) only.
     #[cfg(debug_assertions)]
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../")
-            .join(relative),
-    );
-    if let Some(path) = candidates
-        .iter()
-        .find(|path| path.is_file() || path.is_dir())
-    {
+    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../").join(relative));
+    if let Some(path) = candidates.iter().find(|path| path.is_file() || path.is_dir()) {
         return Ok(path.clone());
     }
     let checked = candidates

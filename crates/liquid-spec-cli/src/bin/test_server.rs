@@ -56,10 +56,7 @@ fn main() {
                 next_template += 1;
                 let template_id = format!("template-{next_template}");
                 templates.insert(template_id.clone(), source.clone());
-                serde_json::to_value(Outcome::Ok {
-                    ok: CompileSuccess { template_id },
-                })
-                .unwrap()
+                serde_json::to_value(Outcome::Ok { ok: CompileSuccess { template_id } }).unwrap()
             }
             "template.render" => {
                 let Ok(params) = serde_json::from_value::<RenderParams>(params) else {
@@ -99,12 +96,7 @@ fn main() {
                     continue;
                 }
                 if request.validate().is_err() {
-                    write_error(
-                        &mut stdout,
-                        id,
-                        -32602,
-                        "Invalid benchmark operation fields",
-                    );
+                    write_error(&mut stdout, id, -32602, "Invalid benchmark operation fields");
                     continue;
                 }
                 match request.operation {
@@ -131,11 +123,7 @@ fn main() {
                     BenchmarkOperation::ArtifactLoad => {}
                 }
                 let iterations = request.iterations;
-                let batch_size = request
-                    .batch_size
-                    .unwrap_or(iterations)
-                    .max(1)
-                    .min(iterations);
+                let batch_size = request.batch_size.unwrap_or(iterations).max(1).min(iterations);
                 let mut batches = Vec::new();
                 let mut remaining = iterations;
                 let mut digest = WireValue::Null;
@@ -215,12 +203,8 @@ fn main() {
                 continue;
             }
         };
-        let response = Response {
-            jsonrpc: JSONRPC_VERSION.into(),
-            id,
-            result: Some(result),
-            error: None,
-        };
+        let response =
+            Response { jsonrpc: JSONRPC_VERSION.into(), id, result: Some(result), error: None };
         writeln!(stdout, "{}", serde_json::to_string(&response).unwrap()).unwrap();
         stdout.flush().unwrap();
     }
@@ -231,11 +215,7 @@ fn write_error(output: &mut impl Write, id: u64, code: i64, message: &str) {
         jsonrpc: JSONRPC_VERSION.into(),
         id,
         result: None,
-        error: Some(RpcError {
-            code,
-            message: message.into(),
-            data: None,
-        }),
+        error: Some(RpcError { code, message: message.into(), data: None }),
     };
     writeln!(output, "{}", serde_json::to_string(&response).unwrap()).unwrap();
     output.flush().unwrap();

@@ -22,11 +22,7 @@ pub enum WireValue {
     Date(String),
     Time(String),
     DateTime(String),
-    Range {
-        start: Box<WireValue>,
-        end: Box<WireValue>,
-        exclusive: bool,
-    },
+    Range { start: Box<WireValue>, end: Box<WireValue>, exclusive: bool },
     Map(Vec<(WireValue, WireValue)>),
     Fixture(Fixture),
 }
@@ -105,18 +101,14 @@ impl WireValue {
             JsonValue::Bool(value) => Ok(Self::Bool(value)),
             JsonValue::Number(value) => Ok(Self::Number(value)),
             JsonValue::String(value) => Ok(Self::String(value)),
-            JsonValue::Array(values) => values
-                .into_iter()
-                .map(Self::from_json)
-                .collect::<Result<_, _>>()
-                .map(Self::Array),
+            JsonValue::Array(values) => {
+                values.into_iter().map(Self::from_json).collect::<Result<_, _>>().map(Self::Array)
+            }
             JsonValue::Object(mut values) if values.len() == 1 && values.contains_key(ENVELOPE) => {
-                let payload = values
-                    .remove(ENVELOPE)
-                    .and_then(|v| v.as_object().cloned())
-                    .ok_or_else(|| {
-                        ValueError::InvalidEnvelope("payload must be an object".into())
-                    })?;
+                let payload =
+                    values.remove(ENVELOPE).and_then(|v| v.as_object().cloned()).ok_or_else(
+                        || ValueError::InvalidEnvelope("payload must be an object".into()),
+                    )?;
                 decode_tag(payload)
             }
             JsonValue::Object(values) => values
@@ -132,11 +124,7 @@ fn tagged<const N: usize>(kind: &str, fields: [(&str, JsonValue); N]) -> JsonVal
     let mut payload = Map::new();
     payload.insert("type".into(), kind.into());
     payload.extend(fields.into_iter().map(|(key, value)| (key.into(), value)));
-    JsonValue::Object(
-        [(ENVELOPE.into(), JsonValue::Object(payload))]
-            .into_iter()
-            .collect(),
-    )
+    JsonValue::Object([(ENVELOPE.into(), JsonValue::Object(payload))].into_iter().collect())
 }
 
 fn decode_tag(mut payload: Map<String, JsonValue>) -> Result<WireValue, ValueError> {
@@ -148,9 +136,7 @@ fn decode_tag(mut payload: Map<String, JsonValue>) -> Result<WireValue, ValueErr
                 .map(|(key, value)| Ok((key, WireValue::from_json(value)?)))
                 .collect::<Result<_, _>>()
                 .map(WireValue::Object),
-            _ => Err(ValueError::InvalidEnvelope(
-                "object.value must be an object".into(),
-            )),
+            _ => Err(ValueError::InvalidEnvelope("object.value must be an object".into())),
         },
         "integer" => Ok(WireValue::BigInteger(take_string(&mut payload, "value")?)),
         "float" => {
@@ -174,31 +160,28 @@ fn decode_tag(mut payload: Map<String, JsonValue>) -> Result<WireValue, ValueErr
         "time" => Ok(WireValue::Time(take_string(&mut payload, "value")?)),
         "datetime" => Ok(WireValue::DateTime(take_string(&mut payload, "value")?)),
         "range" => Ok(WireValue::Range {
-            start: Box::new(WireValue::from_json(payload.remove("start").ok_or_else(
-                || ValueError::InvalidEnvelope("missing range.start".into()),
-            )?)?),
-            end: Box::new(WireValue::from_json(payload.remove("end").ok_or_else(
-                || ValueError::InvalidEnvelope("missing range.end".into()),
-            )?)?),
-            exclusive: payload
-                .remove("exclusive")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false),
+            start: Box::new(WireValue::from_json(
+                payload
+                    .remove("start")
+                    .ok_or_else(|| ValueError::InvalidEnvelope("missing range.start".into()))?,
+            )?),
+            end: Box::new(WireValue::from_json(
+                payload
+                    .remove("end")
+                    .ok_or_else(|| ValueError::InvalidEnvelope("missing range.end".into()))?,
+            )?),
+            exclusive: payload.remove("exclusive").and_then(|v| v.as_bool()).unwrap_or(false),
         }),
         "map" => {
-            let entries = payload
-                .remove("entries")
-                .and_then(|v| v.as_array().cloned())
-                .ok_or_else(|| {
+            let entries =
+                payload.remove("entries").and_then(|v| v.as_array().cloned()).ok_or_else(|| {
                     ValueError::InvalidEnvelope("map.entries must be an array".into())
                 })?;
             entries
                 .into_iter()
                 .map(|entry| {
-                    let mut entry = entry
-                        .as_object()
-                        .cloned()
-                        .ok_or(ValueError::InvalidMapEntry)?;
+                    let mut entry =
+                        entry.as_object().cloned().ok_or(ValueError::InvalidMapEntry)?;
                     let key = WireValue::from_json(
                         entry.remove("key").ok_or(ValueError::InvalidMapEntry)?,
                     )?;
@@ -212,20 +195,13 @@ fn decode_tag(mut payload: Map<String, JsonValue>) -> Result<WireValue, ValueErr
         }
         "fixture" => Ok(WireValue::Fixture(Fixture {
             set: take_string(&mut payload, "set")?,
-            version: payload
-                .remove("version")
-                .and_then(|v| v.as_u64())
-                .ok_or_else(|| {
-                    ValueError::InvalidEnvelope("fixture.version must be an integer".into())
-                })? as u32,
+            version: payload.remove("version").and_then(|v| v.as_u64()).ok_or_else(|| {
+                ValueError::InvalidEnvelope("fixture.version must be an integer".into())
+            })? as u32,
             name: take_string(&mut payload, "name")?,
-            params: payload
-                .remove("params")
-                .unwrap_or(JsonValue::Object(Map::new())),
+            params: payload.remove("params").unwrap_or(JsonValue::Object(Map::new())),
         })),
-        other => Err(ValueError::InvalidEnvelope(format!(
-            "unknown type {other:?}"
-        ))),
+        other => Err(ValueError::InvalidEnvelope(format!("unknown type {other:?}"))),
     }
 }
 
@@ -262,9 +238,7 @@ mod tests {
     #[test]
     fn reserved_key_objects_round_trip_without_collision() {
         let value = WireValue::Object(
-            [(ENVELOPE.into(), WireValue::String("ordinary".into()))]
-                .into_iter()
-                .collect(),
+            [(ENVELOPE.into(), WireValue::String("ordinary".into()))].into_iter().collect(),
         );
         let json = serde_json::to_value(&value).unwrap();
         assert_eq!(serde_json::from_value::<WireValue>(json).unwrap(), value);

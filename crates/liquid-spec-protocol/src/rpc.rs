@@ -230,11 +230,7 @@ mod tests {
 
     #[test]
     fn outcome_round_trips_success_and_error() {
-        let success = Outcome::Ok {
-            ok: CompileSuccess {
-                template_id: "t1".into(),
-            },
-        };
+        let success = Outcome::Ok { ok: CompileSuccess { template_id: "t1".into() } };
         let encoded = serde_json::to_value(&success).unwrap();
         assert!(matches!(
             serde_json::from_value::<Outcome<CompileSuccess>>(encoded).unwrap(),

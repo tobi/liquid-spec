@@ -264,16 +264,14 @@ fn main() {
 
 fn execute() -> Result<()> {
     let cli = Cli::parse_from(normalize_default_invocation());
-    let config = if matches!(
-        cli.command.as_ref(),
-        Some(Command::Init { .. } | Command::Docs { .. })
-    ) {
-        Config::default()
-    } else if cli.config.is_file() {
-        Config::load(&cli.config)?
-    } else {
-        Config::default()
-    };
+    let config =
+        if matches!(cli.command.as_ref(), Some(Command::Init { .. } | Command::Docs { .. })) {
+            Config::default()
+        } else if cli.config.is_file() {
+            Config::load(&cli.config)?
+        } else {
+            Config::default()
+        };
     let command = match cli.command {
         Some(command) => command,
         None if cli.config.is_file() => default_command(&config)?,
@@ -299,12 +297,7 @@ fn execute() -> Result<()> {
             },
             ToolCommand::Features => print_features()?,
             ToolCommand::Check => check_corpus()?,
-            ToolCommand::Inspect {
-                adapter,
-                namespace,
-                name,
-                command,
-            } => {
+            ToolCommand::Inspect { adapter, namespace, name, command } => {
                 let root = builtin_spec_root()?;
                 let specs = load_selected_specs(&root, &namespace, Some(&name))?;
                 if specs.is_empty() {
@@ -320,20 +313,10 @@ fn execute() -> Result<()> {
                     std::process::exit(1);
                 }
             }
-            ToolCommand::Matrix {
-                adapters,
-                all,
-                namespace,
-                name,
-                json,
-            } => run_matrix(&config, adapters, all, &namespace, name.as_deref(), json)?,
-            ToolCommand::Eval {
-                spec,
-                adapter,
-                compare,
-                json,
-                command,
-            } => {
+            ToolCommand::Matrix { adapters, all, namespace, name, json } => {
+                run_matrix(&config, adapters, all, &namespace, name.as_deref(), json)?
+            }
+            ToolCommand::Eval { spec, adapter, compare, json, command } => {
                 let success = eval::run(
                     &config,
                     adapter.as_deref(),
@@ -350,21 +333,10 @@ fn execute() -> Result<()> {
                 let input = input.unwrap_or_else(|| config.results_log_path());
                 report::run(Some(&input), json)?;
             }
-            ToolCommand::Test {
-                namespace,
-                name,
-                json,
-            } => {
+            ToolCommand::Test { namespace, name, json } => {
                 run_matrix(&config, Vec::new(), true, &namespace, name.as_deref(), json)?;
             }
-            ToolCommand::Mutate {
-                adapter,
-                namespace,
-                around,
-                limit,
-                json,
-                command,
-            } => {
+            ToolCommand::Mutate { adapter, namespace, around, limit, json, command } => {
                 let root = builtin_spec_root()?;
                 adversarial::run(
                     adversarial::Mode::Mutate,
@@ -382,13 +354,7 @@ fn execute() -> Result<()> {
                     json,
                 )?
             }
-            ToolCommand::Fuzz {
-                adapter,
-                seed,
-                rounds,
-                json,
-                command,
-            } => {
+            ToolCommand::Fuzz { adapter, seed, rounds, json, command } => {
                 let root = builtin_spec_root()?;
                 adversarial::run(
                     adversarial::Mode::Fuzz,
@@ -406,13 +372,7 @@ fn execute() -> Result<()> {
                     json,
                 )?
             }
-            ToolCommand::Stress {
-                adapter,
-                depth,
-                repetitions,
-                json,
-                command,
-            } => {
+            ToolCommand::Stress { adapter, depth, repetitions, json, command } => {
                 let root = builtin_spec_root()?;
                 adversarial::run(
                     adversarial::Mode::Stress,
@@ -534,19 +494,11 @@ fn execute() -> Result<()> {
                 println!("[all failures in {}]", report_path.display());
             }
             let known = load_known_failures(known_failures.as_deref())?;
-            let known_failed = summary
-                .failures
-                .iter()
-                .filter(|failure| known.contains(&failure.name))
-                .count();
+            let known_failed =
+                summary.failures.iter().filter(|failure| known.contains(&failure.name)).count();
             let known_fixed = known
                 .iter()
-                .filter(|name| {
-                    !summary
-                        .failures
-                        .iter()
-                        .any(|failure| &failure.name == *name)
-                })
+                .filter(|name| !summary.failures.iter().any(|failure| &failure.name == *name))
                 .count();
             if !known.is_empty() && !json && !jsonl {
                 println!("Known failures: {known_failed}, fixed: {known_fixed}");
@@ -555,11 +507,9 @@ fn execute() -> Result<()> {
             if compare {
                 let reference = config.reference_adapter_name();
                 let reference_command = config::expand_command_tokens(
-                    config
-                        .command_with_builtin_reference(reference)
-                        .with_context(|| {
-                            format!("reference adapter {:?} is not configured", reference)
-                        })?,
+                    config.command_with_builtin_reference(reference).with_context(|| {
+                        format!("reference adapter {:?} is not configured", reference)
+                    })?,
                 )?;
                 let mut reference_session =
                     Session::spawn(&reference_command, config.timeout(Some(reference)))?;
@@ -612,14 +562,7 @@ fn execute() -> Result<()> {
                 std::process::exit(1);
             }
         }
-        Command::Bench {
-            adapter,
-            namespace,
-            name,
-            iterations,
-            json,
-            command,
-        } => {
+        Command::Bench { adapter, namespace, name, iterations, json, command } => {
             benchmark::run(
                 &config,
                 adapter.as_deref(),
@@ -645,10 +588,7 @@ fn normalize_default_invocation() -> Vec<OsString> {
     if rest.is_empty() || has_explicit_command(rest) || requests_top_level_help(rest) {
         return args;
     }
-    if rest
-        .iter()
-        .any(|arg| arg.to_string_lossy().starts_with('-'))
-    {
+    if rest.iter().any(|arg| arg.to_string_lossy().starts_with('-')) {
         let mut normalized = Vec::with_capacity(args.len() + 1);
         normalized.push(args[0].clone());
         normalized.push(OsString::from("check"));
@@ -660,9 +600,7 @@ fn normalize_default_invocation() -> Vec<OsString> {
 }
 
 fn has_explicit_command(args: &[OsString]) -> bool {
-    let commands = [
-        "help", "init", "docs", "protocol", "tools", "check", "run", "bench",
-    ];
+    let commands = ["help", "init", "docs", "protocol", "tools", "check", "run", "bench"];
     let mut skip_next = false;
     for arg in args {
         let value = arg.to_string_lossy();
@@ -683,12 +621,8 @@ fn has_explicit_command(args: &[OsString]) -> bool {
 }
 
 fn requests_top_level_help(args: &[OsString]) -> bool {
-    args.iter().any(|arg| {
-        matches!(
-            arg.to_string_lossy().as_ref(),
-            "-h" | "--help" | "-V" | "--version"
-        )
-    })
+    args.iter()
+        .any(|arg| matches!(arg.to_string_lossy().as_ref(), "-h" | "--help" | "-V" | "--version"))
 }
 
 fn load_selected_specs(
@@ -698,10 +632,7 @@ fn load_selected_specs(
 ) -> Result<Vec<liquid_spec_core::Spec>> {
     let namespaces = discover_available_namespaces(root)?;
     let selected: Vec<_> = if namespace == "all" {
-        namespaces
-            .iter()
-            .filter(|candidate| candidate.default)
-            .collect()
+        namespaces.iter().filter(|candidate| candidate.default).collect()
     } else {
         vec![
             namespaces
@@ -741,10 +672,7 @@ fn default_command(config: &Config) -> Result<Command> {
             compare: false,
             command: Vec::new(),
         }),
-        "protocol" => Ok(Command::Protocol {
-            adapter: None,
-            command: Vec::new(),
-        }),
+        "protocol" => Ok(Command::Protocol { adapter: None, command: Vec::new() }),
         "bench" => Ok(Command::Bench {
             adapter: None,
             namespace: "benchmarks".into(),
@@ -804,10 +732,7 @@ fn run_protocol(config: &Config, adapter: Option<String>, direct: Vec<String>) -
     let command = resolve_command(config, adapter.as_deref(), direct)?;
     let mut session = Session::spawn(&command, config.timeout(adapter.as_deref()))?;
     let report = session.conformance()?;
-    println!(
-        "Protocol v2: OK — {} {}",
-        report.implementation.name, report.implementation.version
-    );
+    println!("Protocol v2: OK — {} {}", report.implementation.name, report.implementation.version);
     session.shutdown()?;
     Ok(())
 }
@@ -983,11 +908,8 @@ fn run_matrix(
 }
 
 fn matrix_adapter_names(config: &Config, requested: Vec<String>, all: bool) -> Result<Vec<String>> {
-    let adapter_names = if all {
-        config.adapters.keys().cloned().collect::<Vec<_>>()
-    } else {
-        requested
-    };
+    let adapter_names =
+        if all { config.adapters.keys().cloned().collect::<Vec<_>>() } else { requested };
     if adapter_names.is_empty() {
         anyhow::bail!("tools matrix requires at least one adapter; use --adapter NAME or --all")
     }
@@ -1017,18 +939,12 @@ fn matrix_differences(rows: &[MatrixRow]) -> Vec<MatrixDifference> {
     > = Default::default();
     for row in rows {
         for (name, result) in &row.results {
-            by_spec
-                .entry(name.clone())
-                .or_default()
-                .insert(row.adapter.clone(), result.clone());
+            by_spec.entry(name.clone()).or_default().insert(row.adapter.clone(), result.clone());
         }
     }
     let mut differences = Vec::new();
     for (name, adapters) in by_spec {
-        let ran = adapters
-            .values()
-            .filter(|result| result.outcome.is_some())
-            .collect::<Vec<_>>();
+        let ran = adapters.values().filter(|result| result.outcome.is_some()).collect::<Vec<_>>();
         if ran.is_empty() {
             continue;
         }
@@ -1036,22 +952,13 @@ fn matrix_differences(rows: &[MatrixRow]) -> Vec<MatrixDifference> {
         let outputs_match = ran.iter().all(|result| result.outcome.as_ref() == first);
         let expectation_mismatch = adapters.values().any(|result| result.status == "fail");
         if !outputs_match || expectation_mismatch {
-            let complexity = adapters
-                .values()
-                .map(|result| result.complexity)
-                .min()
-                .unwrap_or(1000);
-            differences.push(MatrixDifference {
-                name,
-                complexity,
-                adapters,
-            });
+            let complexity =
+                adapters.values().map(|result| result.complexity).min().unwrap_or(1000);
+            differences.push(MatrixDifference { name, complexity, adapters });
         }
     }
     differences.sort_by(|left, right| {
-        left.complexity
-            .cmp(&right.complexity)
-            .then_with(|| left.name.cmp(&right.name))
+        left.complexity.cmp(&right.complexity).then_with(|| left.name.cmp(&right.name))
     });
     differences
 }
@@ -1069,12 +976,7 @@ fn write_matrix_report(namespace: &str, differences: &[MatrixDifference]) -> Res
         writeln!(contents, "No per-spec differences.").unwrap();
     }
     for difference in differences {
-        writeln!(
-            contents,
-            "DIFF [c={}] {}",
-            difference.complexity, difference.name
-        )
-        .unwrap();
+        writeln!(contents, "DIFF [c={}] {}", difference.complexity, difference.name).unwrap();
         for (adapter, result) in &difference.adapters {
             writeln!(contents, "  adapter: {adapter}").unwrap();
             writeln!(contents, "  status: {}", result.status).unwrap();
@@ -1459,13 +1361,7 @@ fn write_check_report(summary: &session::RunSummary) -> Result<PathBuf> {
     let path = std::env::temp_dir().join(format!("liquid-spec-check-{hash:016x}.txt"));
     let mut records = Vec::with_capacity(summary.passed_entries.len() + summary.failures.len());
     for (name, complexity) in &summary.passed_entries {
-        records.push((
-            *complexity,
-            name.clone(),
-            "PASS",
-            String::new(),
-            String::new(),
-        ));
+        records.push((*complexity, name.clone(), "PASS", String::new(), String::new()));
     }
     for failure in &summary.failures {
         records.push((
@@ -1477,10 +1373,7 @@ fn write_check_report(summary: &session::RunSummary) -> Result<PathBuf> {
         ));
     }
     records.sort_by(|left, right| {
-        left.0
-            .cmp(&right.0)
-            .then_with(|| left.1.cmp(&right.1))
-            .then_with(|| left.2.cmp(right.2))
+        left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)).then_with(|| left.2.cmp(right.2))
     });
     let mut contents = String::new();
     writeln!(contents, "# liquid-spec check report").unwrap();
@@ -1533,15 +1426,12 @@ fn append_results_log(config: &Config, summary: &session::RunSummary) -> Result<
         writeln!(file, "{}", serde_json::to_string(&record)?)
             .with_context(|| format!("write result log {}", path.display()))?;
     }
-    file.flush()
-        .with_context(|| format!("flush result log {}", path.display()))?;
+    file.flush().with_context(|| format!("flush result log {}", path.display()))?;
     Ok(())
 }
 
 fn result_run_id() -> String {
-    let elapsed = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
+    let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     format!("{}_{:09}", elapsed.as_secs(), elapsed.subsec_nanos())
 }
 
@@ -1593,7 +1483,31 @@ fn builtin_spec_root() -> Result<PathBuf> {
     #[cfg(debug_assertions)]
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../specs"));
 
-    resolve_spec_root(candidates)
+    match resolve_spec_root(candidates.clone()) {
+        Ok(root) => Ok(root),
+        Err(first_err) => {
+            // Lazy download: if cargo is running outside a checkout and the
+            // corpus has not been installed, fetch the workflow-published
+            // `liquid-spec-corpus.zip` on demand (opt-out via
+            // `LIQUID_SPEC_NO_LAZY=1` for offline/hermetic runs).
+            if std::env::var_os("LIQUID_SPEC_NO_LAZY").is_some() {
+                return Err(first_err);
+            }
+            let auto =
+                std::env::var("LIQUID_SPEC_AUTO_INSTALL").unwrap_or_else(|_| "1".to_string());
+            if auto == "0" || auto.eq_ignore_ascii_case("false") {
+                return Err(first_err);
+            }
+            let repo = std::env::var("LIQUID_SPEC_REPO")
+                .unwrap_or_else(|_| "tobi/liquid-spec-rs".to_string());
+            let branch = std::env::var("LIQUID_SPEC_BRANCH").unwrap_or_else(|_| "main".to_string());
+            eprintln!("Corpus not found, lazily fetching {repo}#{branch}...");
+            match crate::specs::get(&repo, &branch) {
+                Ok(()) => resolve_spec_root(candidates),
+                Err(_) => Err(first_err),
+            }
+        }
+    }
 }
 
 fn resolve_spec_root(candidates: Vec<PathBuf>) -> Result<PathBuf> {
@@ -1619,10 +1533,8 @@ fn discover_available_namespaces(
     let mut namespaces = discover_namespaces(root)?;
     let local = PathBuf::from("specs");
     if local.is_dir() && local != root {
-        let existing: std::collections::BTreeSet<_> = namespaces
-            .iter()
-            .map(|namespace| namespace.id.clone())
-            .collect();
+        let existing: std::collections::BTreeSet<_> =
+            namespaces.iter().map(|namespace| namespace.id.clone()).collect();
         namespaces.extend(
             discover_namespaces(&local)?
                 .into_iter()
@@ -1647,17 +1559,11 @@ mod tests {
             adapters: [
                 (
                     "candidate".into(),
-                    Adapter {
-                        command: vec!["candidate".into()],
-                        timeout_ms: 100,
-                    },
+                    Adapter { command: vec!["candidate".into()], timeout_ms: 100 },
                 ),
                 (
                     "reference".into(),
-                    Adapter {
-                        command: vec!["reference".into()],
-                        timeout_ms: 100,
-                    },
+                    Adapter { command: vec!["reference".into()], timeout_ms: 100 },
                 ),
             ]
             .into_iter()
@@ -1780,11 +1686,7 @@ mod tests {
             .collect();
         assert_eq!(
             results,
-            vec![
-                "PASS [c=1] early_pass",
-                "FAIL [c=10] middle_failure",
-                "PASS [c=30] late_pass",
-            ]
+            vec!["PASS [c=1] early_pass", "FAIL [c=10] middle_failure", "PASS [c=30] late_pass",]
         );
         std::fs::remove_file(path).expect("remove check report");
     }
@@ -1796,10 +1698,7 @@ mod tests {
             std::process::id(),
             result_run_id()
         ));
-        let config = Config {
-            results_log: Some(path.clone()),
-            ..Config::default()
-        };
+        let config = Config { results_log: Some(path.clone()), ..Config::default() };
         let mut summary = session::RunSummary::default();
         summary.result_entries = vec![
             session::ResultEntry {
@@ -1831,11 +1730,7 @@ mod tests {
             .map(|line| serde_json::from_str(line).expect("decode result record"))
             .collect();
         assert_eq!(records.len(), 3);
-        assert!(
-            records
-                .iter()
-                .all(|record| record.as_array().is_some_and(|v| v.len() == 6))
-        );
+        assert!(records.iter().all(|record| record.as_array().is_some_and(|v| v.len() == 6)));
         assert_eq!(records[0][1], env!("CARGO_PKG_VERSION"));
         assert_eq!(records[0][2], "specs/a.yml");
         assert_eq!(records[0][3], "a [error_mode=strict]");

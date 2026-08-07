@@ -9,94 +9,30 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const TOPICS: &[(&str, &str, &str)] = &[
-    (
-        "json-rpc-protocol",
-        "JSON-RPC protocol compatibility overview",
-        "json-rpc-protocol.md",
-    ),
-    (
-        "protocol",
-        "JSON-RPC adapter protocol v2",
-        "json-rpc-protocol-v2.md",
-    ),
-    (
-        "curriculum",
-        "Implementer curriculum",
-        "implementers/curriculum.md",
-    ),
-    (
-        "core-abstractions",
-        "Core implementation abstractions",
-        "implementers/core-abstractions.md",
-    ),
-    (
-        "complexity",
-        "Complexity and ramp ordering",
-        "implementers/complexity.md",
-    ),
+    ("json-rpc-protocol", "JSON-RPC protocol compatibility overview", "json-rpc-protocol.md"),
+    ("protocol", "JSON-RPC adapter protocol v2", "json-rpc-protocol-v2.md"),
+    ("curriculum", "Implementer curriculum", "implementers/curriculum.md"),
+    ("core-abstractions", "Core implementation abstractions", "implementers/core-abstractions.md"),
+    ("complexity", "Complexity and ramp ordering", "implementers/complexity.md"),
     ("grammar", "Liquid grammar", "implementers/grammar.md"),
     ("filters", "Filters", "implementers/filters.md"),
-    (
-        "scopes",
-        "Scopes and environments",
-        "implementers/scopes.md",
-    ),
-    (
-        "partials",
-        "Partials and filesystem access",
-        "implementers/partials.md",
-    ),
-    (
-        "parsing",
-        "Parsing modes and errors",
-        "implementers/parsing.md",
-    ),
-    (
-        "adversarial",
-        "Adversarial testing",
-        "implementers/adversarial.md",
-    ),
+    ("scopes", "Scopes and environments", "implementers/scopes.md"),
+    ("partials", "Partials and filesystem access", "implementers/partials.md"),
+    ("parsing", "Parsing modes and errors", "implementers/parsing.md"),
+    ("adversarial", "Adversarial testing", "implementers/adversarial.md"),
     ("cycle", "Cycle tag", "implementers/cycle.md"),
-    (
-        "filesystem",
-        "Filesystem access",
-        "implementers/filesystem.md",
-    ),
+    ("filesystem", "Filesystem access", "implementers/filesystem.md"),
     ("for-loops", "For loops", "implementers/for-loops.md"),
     ("il", "Intermediate language", "implementers/il.md"),
     ("interrupts", "Interrupts", "implementers/interrupts.md"),
-    (
-        "ruby-quirks",
-        "Ruby compatibility quirks",
-        "implementers/ruby-quirks.md",
-    ),
-    (
-        "shopify-theme-filters",
-        "Shopify theme filters",
-        "implementers/shopify-theme-filters.md",
-    ),
+    ("ruby-quirks", "Ruby compatibility quirks", "implementers/ruby-quirks.md"),
+    ("shopify-theme-filters", "Shopify theme filters", "implementers/shopify-theme-filters.md"),
     ("tablerow", "Tablerow tag", "implementers/tablerow.md"),
-    (
-        "test-drops",
-        "Portable standard fixture drops",
-        "test_drops.md",
-    ),
-    (
-        "json-rpc-type-transport",
-        "Typed JSON-RPC values",
-        "json-rpc-type-transport.md",
-    ),
+    ("test-drops", "Portable standard fixture drops", "test_drops.md"),
+    ("json-rpc-type-transport", "Typed JSON-RPC values", "json-rpc-type-transport.md"),
     ("truthiness", "Liquid truthiness", "truthiness.md"),
-    (
-        "filter-matrix-quirks",
-        "Filter matrix quirks",
-        "filter_matrix_quirks.md",
-    ),
-    (
-        "ruby-hash-inspect-format",
-        "Ruby hash inspect format",
-        "ruby_hash_inspect_format.md",
-    ),
+    ("filter-matrix-quirks", "Filter matrix quirks", "filter_matrix_quirks.md"),
+    ("ruby-hash-inspect-format", "Ruby hash inspect format", "ruby_hash_inspect_format.md"),
 ];
 
 pub fn list() {
@@ -157,27 +93,20 @@ fn resolve_topic(query: &str) -> Result<&'static str> {
     }
     match matches.as_slice() {
         [relative] => Ok(relative),
-        [] => Err(anyhow::anyhow!(
-            "unknown docs topic {query:?}; run `liquid-spec docs list`"
-        )),
+        [] => Err(anyhow::anyhow!("unknown docs topic {query:?}; run `liquid-spec docs list`")),
         _ => {
             let choices = matches
                 .iter()
                 .map(|relative| format!("  {}", topic_path(relative)))
                 .collect::<Vec<_>>()
                 .join("\n");
-            Err(anyhow::anyhow!(
-                "docs topic {query:?} is ambiguous; matching files:\n{choices}"
-            ))
+            Err(anyhow::anyhow!("docs topic {query:?} is ambiguous; matching files:\n{choices}"))
         }
     }
 }
 
 fn normalize(value: &str) -> String {
-    value
-        .trim()
-        .to_ascii_lowercase()
-        .replace(['\\', '_', ' '], "-")
+    value.trim().to_ascii_lowercase().replace(['\\', '_', ' '], "-")
 }
 
 fn docs_root() -> Option<PathBuf> {

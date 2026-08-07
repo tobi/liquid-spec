@@ -1,6 +1,24 @@
+# OS / editor
 **/.DS_Store
 .DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml
+
+# Rust
+/target/
+**/*.rs.bk
+
+# Local scratch
 /note
 /tmp/
-.claude
-/target/
+.claude/
+.claude-settings/
+
+# Liquid-spec runtime artifacts
+/liquid-spec-matrix-*.txt
+/liquid-spec-check-*.txt

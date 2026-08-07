@@ -12,6 +12,9 @@ path = "src/main.rs"
 name = "liquid-spec-test-server"
 path = "src/bin/test_server.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true

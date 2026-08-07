@@ -53,13 +53,7 @@ impl Session {
         let output = child.stdout.take().unwrap();
         let (sender, responses) = mpsc::channel();
         thread::spawn(move || read_responses(output, sender));
-        Ok(Self {
-            child,
-            input,
-            responses,
-            next_id: 0,
-            timeout,
-        })
+        Ok(Self { child, input, responses, next_id: 0, timeout })
     }
 
     fn response<P: Serialize>(&mut self, method: &str, params: P) -> Result<Response> {
@@ -71,10 +65,7 @@ impl Session {
             .responses
             .recv_timeout(self.timeout)
             .with_context(|| {
-                format!(
-                    "adapter did not respond to {method:?} within {:?}",
-                    self.timeout
-                )
+                format!("adapter did not respond to {method:?} within {:?}", self.timeout)
             })?
             .map_err(anyhow::Error::msg)?;
         let response: Response = serde_json::from_str(&line)
@@ -83,11 +74,7 @@ impl Session {
             bail!("response uses JSON-RPC {:?}", response.jsonrpc);
         }
         if response.id != self.next_id {
-            bail!(
-                "response id {} does not match request id {}",
-                response.id,
-                self.next_id
-            );
+            bail!("response id {} does not match request id {}", response.id, self.next_id);
         }
         if response.result.is_some() == response.error.is_some() {
             bail!("response must contain exactly one of result or error");
@@ -104,19 +91,13 @@ impl Session {
         if let Some(error) = response.error {
             bail!("JSON-RPC error {}: {}", error.code, error.message);
         }
-        serde_json::from_value(
-            response
-                .result
-                .context("response has neither result nor error")?,
-        )
-        .context("decode response result")
+        serde_json::from_value(response.result.context("response has neither result nor error")?)
+            .context("decode response result")
     }
 
     fn expect_rpc_error<P: Serialize>(&mut self, method: &str, params: P, code: i64) -> Result<()> {
         let response = self.response(method, params)?;
-        let error = response
-            .error
-            .with_context(|| format!("{method} unexpectedly succeeded"))?;
+        let error = response.error.with_context(|| format!("{method} unexpectedly succeeded"))?;
         if error.code != code {
             bail!("{method} returned error {}, expected {code}", error.code);
         }
@@ -140,10 +121,8 @@ impl Session {
     }
 
     pub fn release_template(&mut self, template_id: impl Into<String>) -> Result<()> {
-        let _: Value = self.request(
-            "template.release",
-            json!({"template_id": template_id.into()}),
-        )?;
+        let _: Value =
+            self.request("template.release", json!({"template_id": template_id.into()}))?;
         Ok(())
     }
 
@@ -160,10 +139,7 @@ impl Session {
             },
         )?;
         if result.protocol_version != PROTOCOL_VERSION {
-            bail!(
-                "server selected unsupported protocol {:?}",
-                result.protocol_version
-            );
+            bail!("server selected unsupported protocol {:?}", result.protocol_version);
         }
         if result.implementation.name.trim().is_empty()
             || result.implementation.version.trim().is_empty()
@@ -185,9 +161,7 @@ impl Session {
         }
         let bundle = TemplateBundle {
             entry: "main".into(),
-            sources: [("main".into(), "protocol sentinel".into())]
-                .into_iter()
-                .collect(),
+            sources: [("main".into(), "protocol sentinel".into())].into_iter().collect(),
         };
         let compile: Outcome<CompileSuccess> = self.request(
             "template.compile",
@@ -281,12 +255,7 @@ impl Session {
         options: RenderOptions,
         iterations: u32,
     ) -> Result<BenchmarkResult> {
-        self.benchmark_run(BenchmarkRequest::render(
-            template_id,
-            environment,
-            options,
-            iterations,
-        ))
+        self.benchmark_run(BenchmarkRequest::render(template_id, environment, options, iterations))
     }
 
     pub fn benchmark_artifact(
@@ -313,10 +282,7 @@ impl Session {
         // hide parsing in its render benchmark implementation.
         let compile: Outcome<CompileSuccess> = self.request(
             "template.compile",
-            CompileParams {
-                bundle,
-                options: CompileOptions::default(),
-            },
+            CompileParams { bundle, options: CompileOptions::default() },
         )?;
         let template_id = match compile {
             Outcome::Ok { ok } => ok.template_id,
@@ -346,9 +312,7 @@ impl Session {
         // namespaces or append ad-hoc specs.  This also makes the first
         // reported failures the genuinely lowest-complexity lessons.
         specs.sort_by(|left, right| {
-            left.complexity
-                .cmp(&right.complexity)
-                .then_with(|| left.name.cmp(&right.name))
+            left.complexity.cmp(&right.complexity).then_with(|| left.name.cmp(&right.name))
         });
         let supported: std::collections::BTreeSet<_> =
             capabilities.features.iter().map(String::as_str).collect();
@@ -453,9 +417,7 @@ impl Session {
         // concise "next best" diagnostics focused on the actual lowest
         // complexity failures regardless of namespace selection.
         summary.failures.sort_by(|left, right| {
-            left.complexity
-                .cmp(&right.complexity)
-                .then_with(|| left.name.cmp(&right.name))
+            left.complexity.cmp(&right.complexity).then_with(|| left.name.cmp(&right.name))
         });
         summary.failed = summary.failures.len();
         summary.max_complexity_reached = summary.complexity_level();
@@ -563,12 +525,7 @@ fn validate_observed(observed: &ObservedOutcome, expected: &Expected) -> Result<
         }
         (ObservedOutcome::Output(output), _) => bail!("unexpected output {:?}", output),
         (ObservedOutcome::Error(error), _) => {
-            bail!(
-                "{} error [{}]: {}",
-                error_phase_name(error),
-                error.code,
-                error.message
-            )
+            bail!("{} error [{}]: {}", error_phase_name(error), error.code, error.message)
         }
     }
 }
@@ -586,10 +543,9 @@ fn feature_supported(
     capabilities: &Capabilities,
 ) -> bool {
     match feature {
-        "drops" => capabilities
-            .fixture_sets
-            .get("standard-drops")
-            .is_some_and(|version| *version >= 1),
+        "drops" => {
+            capabilities.fixture_sets.get("standard-drops").is_some_and(|version| *version >= 1)
+        }
         "strict2_parsing" => supported_parse_modes(capabilities).contains(&"strict2"),
         "strict_parsing" => supported_parse_modes(capabilities).contains(&"strict"),
         "lax_parsing" => supported_parse_modes(capabilities).contains(&"lax"),
@@ -615,17 +571,10 @@ fn supported_parse_modes(capabilities: &Capabilities) -> Vec<&'static str> {
     let modes: Vec<_> = PARSE_MODE_ORDER
         .into_iter()
         .filter(|mode| {
-            capabilities
-                .features
-                .iter()
-                .any(|feature| feature == &format!("{mode}_parsing"))
+            capabilities.features.iter().any(|feature| feature == &format!("{mode}_parsing"))
         })
         .collect();
-    if modes.is_empty() {
-        vec!["strict2"]
-    } else {
-        modes
-    }
+    if modes.is_empty() { vec!["strict2"] } else { modes }
 }
 
 /// Return render error contracts in canonical order. `raise` is the required
@@ -635,20 +584,11 @@ fn supported_render_error_modes(capabilities: &Capabilities) -> Vec<&'static str
     if !capabilities.render_error_modes.is_empty() {
         return RENDER_ERROR_MODE_ORDER
             .into_iter()
-            .filter(|mode| {
-                capabilities
-                    .render_error_modes
-                    .iter()
-                    .any(|value| value == mode)
-            })
+            .filter(|mode| capabilities.render_error_modes.iter().any(|value| value == mode))
             .collect();
     }
     let mut modes = vec!["raise"];
-    if capabilities
-        .features
-        .iter()
-        .any(|feature| feature == "inline_errors")
-    {
+    if capabilities.features.iter().any(|feature| feature == "inline_errors") {
         modes.push("inline");
     }
     modes
@@ -676,10 +616,7 @@ fn expand_error_mode_variants(spec: &Spec, capabilities: &Capabilities) -> Vec<S
         compatible_error_modes(&declared, &supported)
     };
     let label = declared.len() > 1;
-    modes
-        .into_iter()
-        .map(|mode| spec.with_error_mode(mode, label))
-        .collect()
+    modes.into_iter().map(|mode| spec.with_error_mode(mode, label)).collect()
 }
 
 /// Strict2 and strict describe the same compatibility contract at different
@@ -714,10 +651,7 @@ fn read_responses(output: ChildStdout, sender: mpsc::Sender<Result<String, Strin
 fn match_error(error: &LiquidError, patterns: &[ErrorPattern]) -> Result<()> {
     let mut text = format!("{} {}", error.code, error.message);
     if let Some(location) = &error.location {
-        text.push_str(&format!(
-            " {} {:?} {:?}",
-            location.template, location.line, location.column
-        ));
+        text.push_str(&format!(" {} {:?} {:?}", location.template, location.line, location.column));
     }
     match_text(&text, patterns)
 }
@@ -899,10 +833,7 @@ mod tests {
     fn capabilities(parse_modes: &[&str], render_error_modes: &[&str]) -> Capabilities {
         Capabilities {
             parse_modes: parse_modes.iter().map(|value| (*value).into()).collect(),
-            render_error_modes: render_error_modes
-                .iter()
-                .map(|value| (*value).into())
-                .collect(),
+            render_error_modes: render_error_modes.iter().map(|value| (*value).into()).collect(),
             ..Default::default()
         }
     }
@@ -914,10 +845,7 @@ mod tests {
             &capabilities(&["lax", "strict", "strict2"], &["raise"]),
         );
         assert_eq!(variants.len(), 1);
-        assert_eq!(
-            variants[0].compile_options.parse_mode.as_deref(),
-            Some("strict2")
-        );
+        assert_eq!(variants[0].compile_options.parse_mode.as_deref(), Some("strict2"));
         assert_eq!(variants[0].name, "example");
     }
 
@@ -969,14 +897,8 @@ mod tests {
             &capabilities(&["strict", "lax"], &["raise"]),
         );
         assert_eq!(variants.len(), 2);
-        assert_eq!(
-            variants[0].compile_options.parse_mode.as_deref(),
-            Some("strict")
-        );
-        assert_eq!(
-            variants[1].compile_options.parse_mode.as_deref(),
-            Some("lax")
-        );
+        assert_eq!(variants[0].compile_options.parse_mode.as_deref(), Some("strict"));
+        assert_eq!(variants[1].compile_options.parse_mode.as_deref(), Some("lax"));
     }
 
     #[test]
@@ -987,10 +909,8 @@ mod tests {
         assert!(!inline.features.iter().all(
             |feature| feature == "core" || feature_supported(feature, &supported, &advertised)
         ));
-        let legacy_capabilities = Capabilities {
-            features: vec!["inline_errors".into()],
-            ..Default::default()
-        };
+        let legacy_capabilities =
+            Capabilities { features: vec!["inline_errors".into()], ..Default::default() };
         assert!(supported_render_error_modes(&legacy_capabilities).contains(&"inline"));
     }
 }

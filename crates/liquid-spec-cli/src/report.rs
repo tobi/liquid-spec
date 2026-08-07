@@ -38,9 +38,7 @@ pub fn run(path: Option<&Path>, json: bool) -> Result<()> {
             }
             let status = items[5].as_str().unwrap_or("unknown").to_owned();
             *report.statuses.entry(status).or_default() += 1;
-            report
-                .runs
-                .insert(items[0].as_str().unwrap_or("unknown").into());
+            report.runs.insert(items[0].as_str().unwrap_or("unknown").into());
             if let Some(complexity) = items[4].as_u64() {
                 report.max_complexity = report.max_complexity.max(complexity as u16);
             }
@@ -52,10 +50,7 @@ pub fn run(path: Option<&Path>, json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
-        println!(
-            "Result report: {} run(s) (first {MAX_LINES} log lines)",
-            report.runs.len()
-        );
+        println!("Result report: {} run(s) (first {MAX_LINES} log lines)", report.runs.len());
         for (status, count) in &report.statuses {
             println!("  {status:<8} {count}");
         }

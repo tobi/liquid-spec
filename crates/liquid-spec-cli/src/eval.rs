@@ -37,11 +37,9 @@ pub fn run(
     let reference_summary = if compare {
         let reference_name = config.reference_adapter_name();
         let reference_command = crate::config::expand_command_tokens(
-            config
-                .command_with_builtin_reference(reference_name)
-                .with_context(|| {
-                    format!("reference adapter {reference_name:?} is not configured")
-                })?,
+            config.command_with_builtin_reference(reference_name).with_context(|| {
+                format!("reference adapter {reference_name:?} is not configured")
+            })?,
         )?;
         let mut reference =
             Session::spawn(&reference_command, config.timeout(Some(reference_name)))?;
@@ -56,11 +54,8 @@ pub fn run(
     let equivalent = reference_summary
         .as_ref()
         .is_none_or(|reference| summaries_match(&candidate_summary, reference));
-    let result = EvalResult {
-        candidate: candidate_summary,
-        reference: reference_summary,
-        equivalent,
-    };
+    let result =
+        EvalResult { candidate: candidate_summary, reference: reference_summary, equivalent };
     if json {
         println!("{}", serde_json::to_string(&result)?);
     } else {
@@ -77,9 +72,7 @@ fn read_source(path: Option<&Path>) -> Result<(String, PathBuf)> {
         )),
         None => {
             let mut content = String::new();
-            io::stdin()
-                .read_to_string(&mut content)
-                .context("read spec YAML from stdin")?;
+            io::stdin().read_to_string(&mut content).context("read spec YAML from stdin")?;
             Ok((content, PathBuf::from("<stdin>")))
         }
     }
@@ -90,10 +83,7 @@ fn eval_namespace(source: &Path) -> Namespace {
         id: "eval".into(),
         name: "Ad-hoc evaluation".into(),
         description: "A YAML spec supplied to tools eval".into(),
-        path: source
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .to_path_buf(),
+        path: source.parent().unwrap_or_else(|| Path::new(".")).to_path_buf(),
         default: false,
         timings: false,
         features: BTreeSet::new(),
@@ -163,15 +153,11 @@ impl EvalResult {
                     .iter()
                     .map(|failure| (failure.name.as_str(), failure.message.as_str()))
                     .collect();
-                for name in candidate
-                    .keys()
-                    .filter(|name| !reference_failures.contains_key(*name))
+                for name in candidate.keys().filter(|name| !reference_failures.contains_key(*name))
                 {
                     println!("  candidate differs: {name}");
                 }
-                for name in reference_failures
-                    .keys()
-                    .filter(|name| !candidate.contains_key(*name))
+                for name in reference_failures.keys().filter(|name| !candidate.contains_key(*name))
                 {
                     println!("  reference differs: {name}");
                 }

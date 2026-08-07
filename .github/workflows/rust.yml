@@ -11,14 +11,52 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-    - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@stable
-    - name: Cache cargo
-      uses: Swatinem/rust-cache@v2
-    - name: Build
-      run: cargo build --workspace --locked
-    - name: Test
-      run: cargo test --workspace --locked
-    - name: Corpus load check
-      run: cargo run -p liquid-spec-cli --locked -- tools check
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --workspace --locked -- -D warnings
+      - name: Build
+        run: cargo build --workspace --locked
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Corpus load check
+        run: cargo run -p liquid-spec-cli --bin liquid-spec --locked -- tools check
+      - name: Package corpus
+        run: |
+          echo "Packaging liquid-spec corpus..."
+          zip -r liquid-spec-corpus.zip specs examples/liquid_ruby_jsonrpc_v2.rb -x "*.DS_Store" "*/.git/*"
+          echo "Archive contents:"
+          unzip -l liquid-spec-corpus.zip | head -n 50
+          echo "Size: $(du -h liquid-spec-corpus.zip | cut -f1)"
+          # Verify it installs via the same code cargo uses lazily
+          cargo run -p liquid-spec-cli --bin liquid-spec --locked -- tools specs get --help >/dev/null
+      - name: Upload corpus artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquid-spec-corpus
+          path: liquid-spec-corpus.zip
+          retention-days: 14
+          if-no-files-found: error
+
+  release-corpus:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Package corpus for release
+        run: zip -r liquid-spec-corpus.zip specs examples/liquid_ruby_jsonrpc_v2.rb -x "*.DS_Store" "*/.git/*"
+      - name: Attach corpus to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: liquid-spec-corpus.zip
+          fail_on_unmatched_files: true
